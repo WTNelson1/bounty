@@ -1,0 +1,24 @@
+name = "bounty-connector"
+main = "src/index.ts"
+compatibility_date = "2026-08-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+# Deliberately off: the Claude token can arrive as a URL path segment, and
+# request logs would keep it. Never turn this on.
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bounty-stash"
+database_id = "34a5c6aa-d0dd-4263-b168-39c4c8380bca"
+migrations_dir = "migrations"
+
+[vars]
+ALLOWED_ORIGINS = "https://wtnelson1.github.io,http://localhost:5210"
+
+# Secrets (wrangler secret put …) — 32+ chars, and different from each other:
+#   BOUNTY_MCP_TOKEN    Claude reads and parks changes with this
+#   BOUNTY_PUSH_TOKEN   Bounty sends with this, and collects those changes

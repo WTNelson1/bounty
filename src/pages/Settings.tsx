@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { db, TABLES } from '../db'
 import { getSetting, setSetting, type SettingKey } from '../settings'
 import { localSnapshot, importData, syncNow, type Snapshot } from '../sync'
+import { disableShare, enableShare, shareNow } from '../share'
+import { shareOn } from '../settings'
 
 function SettingInput({
   settingKey,
@@ -71,6 +73,133 @@ function SettingInput({
         )}
       </div>
     </label>
+  )
+}
+
+function ConnectorCard() {
+  const [url, setUrl] = useState(getSetting('shareUrl'))
+  const [token, setToken] = useState('')
+  const [showToken, setShowToken] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [on, setOn] = useState(shareOn())
+  const [offArmed, setOffArmed] = useState(false)
+
+  const lastAt = getSetting('shareLastAt')
+  const error = getSetting('shareError')
+
+  async function connect() {
+    setMsg('connecting…')
+    try {
+      await enableShare(url, token)
+      setOn(true)
+      setToken('')
+      setMsg('connected ✓')
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message.toLowerCase() : 'could not connect')
+    }
+  }
+
+  async function send() {
+    setMsg('sending…')
+    const drained = await shareNow()
+    const err = getSetting('shareError')
+    const landed = drained
+      ? [
+          drained.added && `${drained.added} added`,
+          drained.changed && `${drained.changed} changed`,
+          drained.removed && `${drained.removed} removed`,
+        ].filter(Boolean).join(' · ')
+      : ''
+    setMsg(err ? err.toLowerCase() : landed ? `claude: ${landed}` : 'sent ✓')
+  }
+
+  async function turnOff() {
+    setMsg('turning off…')
+    try {
+      await disableShare()
+      setOn(false)
+      setOffArmed(false)
+      setMsg('off · wiped from the server')
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message.toLowerCase() : 'could not turn it off')
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>claude connector</h2>
+      <label className="field">
+        <span className="label-text">connector address</span>
+        <input
+          type="text"
+          placeholder="https://….workers.dev"
+          value={url}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+      </label>
+      <label className="field">
+        <span className="label-text">send token</span>
+        <div className="row">
+          <input
+            type={showToken ? 'text' : 'password'}
+            placeholder={on ? 'stored · paste again to change' : 'the push token'}
+            value={token}
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            onChange={(e) => setToken(e.target.value)}
+          />
+          <button type="button" className="btn-small btn-ghost" onClick={() => setShowToken(!showToken)}>
+            {showToken ? 'hide' : 'show'}
+          </button>
+        </div>
+      </label>
+
+      <div className="row">
+        {on ? (
+          <>
+            <button className="btn-primary" onClick={send}>
+              send now
+            </button>
+            {offArmed ? (
+              <>
+                <button className="btn-small danger" onClick={turnOff}>
+                  sure?
+                </button>
+                <button className="btn-small btn-ghost" onClick={() => setOffArmed(false)}>
+                  ×
+                </button>
+              </>
+            ) : (
+              <button className="btn-small btn-ghost danger-hover" onClick={() => setOffArmed(true)}>
+                turn off
+              </button>
+            )}
+          </>
+        ) : (
+          <button className="btn-primary" onClick={connect} disabled={!url.trim() || !token.trim()}>
+            connect
+          </button>
+        )}
+        <span className="muted small">
+          {msg ||
+            error?.toLowerCase() ||
+            (on
+              ? lastAt
+                ? `last sent ${new Date(Number(lastAt)).toLocaleString()}`
+                : 'not sent yet'
+              : 'off')}
+        </span>
+      </div>
+
+      <p className="muted small">
+        everything except ideas you mark <span className="nowrap">hidden</span> · hiding one pulls
+        it off the server on the next send. changes claude makes land when bounty next opens.
+      </p>
+    </div>
   )
 }
 
@@ -180,6 +309,8 @@ export default function Settings() {
           </p>
         </details>
       </div>
+
+      <ConnectorCard />
 
       <div className="card">
         <h2>your data</h2>

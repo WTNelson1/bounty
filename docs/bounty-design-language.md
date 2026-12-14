@@ -78,17 +78,30 @@ are bundled via `@fontsource/*` so the PWA works offline.
 Bounty's additions to the glyph vocabulary: `◇ / ◆` **bought** (the one status
 — an empty diamond that fills) · `↑ ↓` manual reorder.
 
-**The link mark is the one drawn exception.** Every chain-link codepoint fails
-here: `⛓` garbles in whatever fallback font catches it, `🔗` is an emoji, and
-`⚭` is really a marriage symbol. Decisively, none of them inherit
-`currentColor` — greyscaling the emoji tames its colour but leaves it sitting
-grey while the row around it takes the ember ink and the copper hover. So the
-mark is drawn: two overlapping pills on a 45°, one hairline stroke,
-`stroke="currentColor"`. That is not an icon library — it is one shape, in the
-same stroke idiom as the app icon, and the no-icon-library rule stands.
-Reach for this only when a mark must follow the palette and no character can.
-`⌕` search and `＋ × ▾ ⚙ ↻` carry over unchanged. No `✦` — Bounty has no AI and
-never will.
+**Two marks are drawn, and only two.** Every chain-link codepoint fails here:
+`⛓` garbles in whatever fallback font catches it, `🔗` is an emoji, and `⚭` is
+really a marriage symbol. Decisively, none of them inherit `currentColor` —
+greyscaling the emoji tames its colour but leaves it sitting grey while the row
+around it takes the ember ink and the copper hover. So the mark is drawn: two
+overlapping pills on a 45°, one hairline stroke, `stroke="currentColor"`.
+
+The eye (`EyeGlyph.tsx`) is the second, for the same reason and no other: `👁`
+is an emoji and cannot follow the palette, and the hidden state needs a struck
+variant that no codepoint pairs cleanly with. Open means Claude's connector can
+see the idea; struck means it is held back and never sent. It reads as a quiet
+mark in the meta column of a row, and as a labelled toggle beside `◇ bought` on
+the detail page — a disabled one on a candidate whose category is hidden, since
+that is inherited, not chosen.
+
+Neither is an icon library — they are two shapes, in the same stroke idiom as
+the app icon, and the no-icon-library rule stands. Reach for a drawn mark only
+when it must follow the palette and no character can. `⌕` search and
+`＋ × ▾ ⚙ ↻ ↑↓` carry over unchanged.
+
+`✦` marks an idea Claude added through the connector, matching Anchor's use of
+it for anything Claude's hand touched. Bounty itself still has no AI in it and
+never will: nothing is generated, summarised or suggested here, and the app
+makes no model calls. The `✦` is provenance, not a feature.
 
 ## Patterns Bounty adds
 

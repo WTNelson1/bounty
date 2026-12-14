@@ -160,6 +160,17 @@
 }
 .claim:hover { border: none; color: var(--accent); }
 .claim.on, .idea-row.bought .claim { color: var(--accent-soft); }
+/* the eye sits with its word rather than above it */
+.claim.eye { display: inline-flex; align-items: center; gap: 5px; }
+.claim.eye:disabled { color: var(--text-mute); opacity: 0.55; cursor: default; }
+.claim.eye:disabled:hover { color: var(--text-mute); }
+.eye-glyph { display: block; }
+/* held back from claude, and added by claude: both read as quiet marks in the
+   meta column, not as status */
+.meta.hidden-flag { display: inline-flex; align-items: center; color: var(--text-mute); }
+.meta.via { color: var(--accent-soft); }
+.via { color: var(--accent-soft); font-family: var(--mono); }
+.nowrap { white-space: nowrap; }
 .idea-row.bought .idea-title { color: var(--text-mute); }
 .idea-row.bought .title-text { text-decoration: none; }
 

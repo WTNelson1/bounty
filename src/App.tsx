@@ -7,12 +7,14 @@ import IdeaPage from './pages/IdeaPage'
 import Settings from './pages/Settings'
 import { initAutoSync, syncNow } from './sync'
 import { syncConfigured } from './settings'
+import { shareNow, shareOn } from './share'
 
 type SyncState = 'idle' | 'syncing' | 'ok' | 'error'
 
 function SyncButton() {
   const [state, setState] = useState<SyncState>('idle')
   const [error, setError] = useState('')
+  const [fromClaude, setFromClaude] = useState('')
 
   async function run(silent = false) {
     if (!syncConfigured()) {
@@ -25,9 +27,27 @@ function SyncButton() {
       await syncNow()
       setState('ok')
       setTimeout(() => setState('idle'), 2500)
+      // the gist first, then the connector: a hide made on another device has
+      // to be here before this one pushes anything
+      await exchange()
     } catch (e) {
       setState('error')
       if (!silent) setError(e instanceof Error ? e.message.toLowerCase() : 'sync failed')
+    }
+  }
+
+  async function exchange() {
+    if (!shareOn()) return
+    const drained = await shareNow()
+    if (!drained) return
+    const landed = [
+      drained.added && `${drained.added} added`,
+      drained.changed && `${drained.changed} changed`,
+      drained.removed && `${drained.removed} removed`,
+    ].filter(Boolean)
+    if (landed.length) {
+      setFromClaude(`✦ ${landed.join(' · ')}`)
+      setTimeout(() => setFromClaude(''), 6000)
     }
   }
 
@@ -35,6 +55,8 @@ function SyncButton() {
     // pull the latest from other devices on app open, then push every local
     // change automatically (debounced) so nothing is lost between devices
     void run(true)
+    // sharing can be on while gist sync isn't — exchange either way
+    if (!syncConfigured()) void exchange()
     initAutoSync(() => {
       setState('ok')
       setTimeout(() => setState('idle'), 2000)
@@ -56,6 +78,7 @@ function SyncButton() {
         {label}
       </button>
       {error && <span className="error-text small">{error}</span>}
+      {fromClaude && <span className="via small">{fromClaude}</span>}
     </>
   )
 }

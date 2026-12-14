@@ -35,6 +35,16 @@ export interface Idea extends BaseRec {
   /** the one status. bought ideas drop into the collapsed history under a person. */
   bought: 0 | 1
   boughtAt?: number
+  /**
+   * Kept back from the Claude connector. Absent or 0 means shareable, so every
+   * idea that existed before this field is shareable — which is the default the
+   * user asked for. Hiding a parent hides its candidates too (see
+   * `shareProjection.ts`); the flag itself syncs, so hiding on one device hides
+   * everywhere before any device can push.
+   */
+  hidden?: 0 | 1
+  /** added through the Claude connector rather than typed here — shown as ✦ */
+  viaClaude?: 1
 }
 
 class BountyDB extends Dexie {

@@ -3,6 +3,7 @@ import { db, deleteIdeaTree, linkLabel, patch, type Idea } from '../db'
 import { displayPrice } from '../capture'
 import ConfirmDelete from './ConfirmDelete'
 import LinkGlyph from './LinkGlyph'
+import EyeGlyph from './EyeGlyph'
 
 /**
  * One idea in a list. Lists navigate, detail pages edit — tapping the title
@@ -15,6 +16,7 @@ export default function IdeaRow({
   subCount = 0,
   rolledPrice = '',
   sub = false,
+  hiddenByParent = false,
 }: {
   idea: Idea
   /** live sub-ideas nested under this one, shown as a count */
@@ -23,6 +25,8 @@ export default function IdeaRow({
   rolledPrice?: string
   /** render as a nested candidate rather than a top-level idea */
   sub?: boolean
+  /** its category is hidden from Claude, so this is too */
+  hiddenByParent?: boolean
 }) {
   async function toggleBought() {
     await patch(
@@ -48,6 +52,19 @@ export default function IdeaRow({
         {idea.notes && <span className="row-note">{idea.notes}</span>}
       </Link>
 
+      {idea.viaClaude === 1 && (
+        <span className="meta via" title="added by claude">
+          ✦
+        </span>
+      )}
+      {(idea.hidden === 1 || hiddenByParent) && (
+        <span
+          className="meta hidden-flag"
+          title={hiddenByParent ? 'hidden from claude with its category' : 'hidden from claude'}
+        >
+          <EyeGlyph hidden size={13} />
+        </span>
+      )}
       {subCount > 0 && <span className="meta">·{subCount}</span>}
       {idea.links.length > 0 && (
         // straight out to the thing — the row's title still opens the idea

@@ -8,6 +8,7 @@ import EditableNotes from '../components/EditableNotes'
 import ConfirmDelete from '../components/ConfirmDelete'
 import IdeaRow from '../components/IdeaRow'
 import LinkGlyph from '../components/LinkGlyph'
+import EyeGlyph from '../components/EyeGlyph'
 
 export default function IdeaPage() {
   const { personId = '', ideaId = '' } = useParams()
@@ -18,6 +19,11 @@ export default function IdeaPage() {
 
   const idea = useLiveQuery(() => db.ideas.get(ideaId), [ideaId])
   const person = useLiveQuery(() => db.people.get(personId), [personId])
+  // a candidate is hidden with its category, whatever its own flag says
+  const parent = useLiveQuery(
+    async () => (idea?.parentId ? await db.ideas.get(idea.parentId) : undefined),
+    [idea?.parentId],
+  )
   const subs =
     useLiveQuery(
       async () => (await db.ideas.where('parentId').equals(ideaId).toArray()).filter(alive),
@@ -36,6 +42,8 @@ export default function IdeaPage() {
 
   // one level of nesting only: a sub-idea has no sub-ideas of its own
   const isSub = !!idea.parentId
+  const parentHidden = !!parent?.hidden
+  const hidden = !!idea.hidden || parentHidden
   const liveSubs = subs.filter((s) => !s.bought).sort((a, b) => b.createdAt - a.createdAt)
   const boughtSubs = subs
     .filter((s) => s.bought)
@@ -70,6 +78,11 @@ export default function IdeaPage() {
     await patch(db.ideas, ideaId, { links: idea.links.filter((l) => l !== url) })
   }
 
+  async function toggleHidden() {
+    if (!idea) return
+    await patch(db.ideas, ideaId, { hidden: idea.hidden ? 0 : 1 })
+  }
+
   async function toggleBought() {
     if (!idea) return
     await patch(
@@ -90,6 +103,20 @@ export default function IdeaPage() {
         <h2 className="row-between">
           <span>{isSub ? 'candidate' : 'idea'}</span>
           <span className="row">
+            <button
+              className={`claim eye ${hidden ? 'on' : ''}`}
+              onClick={toggleHidden}
+              disabled={parentHidden}
+              title={
+                parentHidden
+                  ? 'hidden from claude with its category'
+                  : hidden
+                    ? 'hidden from claude — tap to share it'
+                    : 'claude can see this — tap to hide it'
+              }
+            >
+              <EyeGlyph hidden={hidden} /> {hidden ? 'hidden' : 'claude'}
+            </button>
             <button
               className={`claim ${idea.bought ? 'on' : ''}`}
               onClick={toggleBought}
@@ -199,7 +226,7 @@ export default function IdeaPage() {
 
           <div className="rows">
             {liveSubs.map((s) => (
-              <IdeaRow key={s.id} idea={s} sub />
+              <IdeaRow key={s.id} idea={s} sub hiddenByParent={hidden} />
             ))}
           </div>
 
@@ -208,7 +235,7 @@ export default function IdeaPage() {
               <summary>bought · {boughtSubs.length}</summary>
               <div className="rows">
                 {boughtSubs.map((s) => (
-                  <IdeaRow key={s.id} idea={s} sub />
+                  <IdeaRow key={s.id} idea={s} sub hiddenByParent={hidden} />
                 ))}
               </div>
             </details>

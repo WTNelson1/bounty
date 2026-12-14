@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# connector — local secrets and wrangler state. The connector's address and
+# tokens never belong in a public repo.
+connector/.dev.vars
+connector/.wrangler
+connector/node_modules
+connector/CREDENTIALS.txt
