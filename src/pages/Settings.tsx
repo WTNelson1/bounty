@@ -330,9 +330,12 @@ export default function Settings() {
           />
           {importMsg && <span className="muted small">{importMsg}</span>}
         </div>
+        {/* this has to stay true as features land — the connector changed it once */}
         <p className="muted small">
-          everything lives in this browser · nothing leaves the device except through your own
-          encrypted gist. no ai, no analytics, no sharing.
+          everything lives in this browser · no ai in the app, no analytics, no sharing.{' '}
+          {shareOn()
+            ? 'it leaves the device two ways: your encrypted gist, and the claude connector above — which gets everything except ideas you mark hidden.'
+            : 'nothing leaves the device except through your own encrypted gist.'}
         </p>
         {erasing ? (
           <div className="row">
