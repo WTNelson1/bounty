@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "npm test --prefix connector",
+    "typecheck": "tsc -b --noEmit"
   },
   "dependencies": {
     "@fontsource/geist-mono": "^5.3.0",

@@ -23,9 +23,29 @@ dist-ssr
 *.sln
 *.sw?
 
-# connector — local secrets and wrangler state. The connector's address and
-# tokens never belong in a public repo.
+# ---------------------------------------------------------------------------
+# Secrets. This repo is PUBLIC — nothing below may ever be committed.
+# ---------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.dev.vars
 connector/.dev.vars
-connector/.wrangler
-connector/node_modules
+!connector/.dev.vars.example
+CREDENTIALS.txt
 connector/CREDENTIALS.txt
+*.pem
+*.key
+secrets.*
+
+# Local databases and wrangler state (the local D1 lives here)
+.wrangler
+connector/.wrangler
+*.sqlite
+*.sqlite3
+*.db
+
+# Build output
+dist
+dev-dist
+connector/node_modules

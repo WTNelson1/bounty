@@ -1,0 +1,17 @@
+# Bounty connector — local development variables. Copy to .dev.vars and fill in.
+# .dev.vars is gitignored. In production these are `wrangler secret put`, not
+# this file. The real values are in CREDENTIALS.txt (also gitignored).
+#
+# The two tokens must differ and each be 32+ characters, or the worker refuses
+# every request as a plain 404 — that check is deliberate, not a bug.
+
+# Claude reads the stash and parks changes with this one. Goes in Duet.
+BOUNTY_MCP_TOKEN = ""
+
+# Bounty pushes its projection and collects parked ops with this one.
+# Goes in Bounty's settings. Never in Duet.
+BOUNTY_PUSH_TOKEN = ""
+
+# Comma-separated origins allowed to call /share from a browser. Needs the
+# deployed app's origin, plus your local dev origin while developing.
+ALLOWED_ORIGINS = "https://wtnelson1.github.io,http://localhost:5210"

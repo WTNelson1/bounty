@@ -1,0 +1,73 @@
+# Ships the Claude connector. Separate from the Pages workflow because the two
+# deploy to different places and the connector must not go out unless its
+# privacy tests pass — those are what stop a hidden idea reaching the server.
+name: Deploy connector
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'connector/**'
+      # the connector's tests import the app's projection, so a change there
+      # can break them even when connector/ is untouched
+      - 'src/shareProjection.ts'
+      - 'src/db.ts'
+      - '.github/workflows/connector.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: connector
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: connector/package-lock.json
+      - run: npm ci
+        working-directory: connector
+
+      # Run these on their own first, so a failure reads as "the privacy tests
+      # failed" rather than disappearing into a deploy log.
+      - name: Typecheck and test
+        run: npm run typecheck && npm test
+        working-directory: connector
+
+      - name: Apply D1 migrations and deploy
+        working-directory: connector
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is not set. See CLAUDE.md > Deploying the connector."
+            exit 1
+          fi
+          npx wrangler d1 migrations apply bounty-stash --remote
+          npx wrangler deploy
+
+      # Secrets are not touched here: `wrangler secret put` is run by hand.
+      # A deploy keeps the existing secrets, so this never needs them.
+      - name: Confirm it answers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: connector
+        run: |
+          # an unauthenticated probe must be a plain 404, never a 5xx
+          URL=$(npx wrangler deployments list --json 2>/dev/null \
+                | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
+                    try{const j=JSON.parse(s);const u=JSON.stringify(j).match(/https:\/\/[a-z0-9.-]*workers\.dev/i);
+                    if(u)console.log(u[0]);}catch{}})')
+          if [ -z "$URL" ]; then echo "could not resolve the worker url; skipping probe"; exit 0; fi
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/mcp" -d '{}')
+          echo "unauthenticated POST /mcp -> $CODE"
+          [ "$CODE" = "404" ] || { echo "::error::expected 404, got $CODE"; exit 1; }
