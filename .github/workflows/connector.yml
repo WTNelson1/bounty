@@ -41,33 +41,47 @@ jobs:
         run: npm run typecheck && npm test
         working-directory: connector
 
+      # THIS REPO IS PUBLIC, SO THESE LOGS ARE PUBLIC. wrangler prints the
+      # worker's workers.dev url on deploy, and that url is deliberately kept
+      # out of anything public (docs/decisions.md, 2026-12-16). So every line of
+      # wrangler output is piped through `redact` before it is shown, and the
+      # real url is written to a file that is never echoed. Keep it that way:
+      # one bare `npx wrangler deploy` publishes the address permanently.
       - name: Apply D1 migrations and deploy
         working-directory: connector
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          set -o pipefail
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
-            echo "::error::CLOUDFLARE_API_TOKEN is not set. See CLAUDE.md > Deploying the connector."
+            echo "::error::CLOUDFLARE_API_TOKEN is not set. See CLAUDE.md > Deploy and hosting."
             exit 1
           fi
-          npx wrangler d1 migrations apply bounty-stash --remote
-          npx wrangler deploy
+
+          redact() { sed -E 's#https://[A-Za-z0-9.-]*workers\.dev#https://<redacted>.workers.dev#g'; }
+
+          # Additive and already-applied migrations only: wrangler records what
+          # it has run in the d1_migrations table, so this is a no-op on every
+          # push after the first. See CLAUDE.md > Gotchas before adding one.
+          npx wrangler d1 migrations apply bounty-stash --remote 2>&1 | redact
+          npx wrangler deploy 2>&1 | tee "$RUNNER_TEMP/deploy.log" | redact
+
+          grep -oE 'https://[A-Za-z0-9.-]*workers\.dev' "$RUNNER_TEMP/deploy.log" \
+            | head -1 > "$RUNNER_TEMP/worker-url"
+          if [ ! -s "$RUNNER_TEMP/worker-url" ]; then
+            echo "::error::could not read the worker url out of the deploy output, so the probe below cannot run"
+            exit 1
+          fi
 
       # Secrets are not touched here: `wrangler secret put` is run by hand.
       # A deploy keeps the existing secrets, so this never needs them.
       - name: Confirm it answers
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        working-directory: connector
         run: |
-          # an unauthenticated probe must be a plain 404, never a 5xx
-          URL=$(npx wrangler deployments list --json 2>/dev/null \
-                | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
-                    try{const j=JSON.parse(s);const u=JSON.stringify(j).match(/https:\/\/[a-z0-9.-]*workers\.dev/i);
-                    if(u)console.log(u[0]);}catch{}})')
-          if [ -z "$URL" ]; then echo "could not resolve the worker url; skipping probe"; exit 0; fi
-          CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/mcp" -d '{}')
+          # an unauthenticated probe must be a plain 404, never a 5xx.
+          # $URL is never echoed — see the redaction note above.
+          URL=$(cat "$RUNNER_TEMP/worker-url")
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' \
+                 -X POST "$URL/mcp" -H 'content-type: application/json' -d '{}')
           echo "unauthenticated POST /mcp -> $CODE"
-          [ "$CODE" = "404" ] || { echo "::error::expected 404, got $CODE"; exit 1; }
+          [ "$CODE" = "404" ] || { echo "::error::expected 404 from an unauthenticated /mcp, got $CODE"; exit 1; }

@@ -9,6 +9,7 @@ permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read   # to poll this run's artifact list; see the wait step below
 
 concurrency:
   group: pages
@@ -36,5 +37,29 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+
+      # upload-pages-artifact finalizes the artifact in blob storage BEFORE the
+      # Actions artifact index catches up. deploy-pages asks the index exactly
+      # once, and on a miss fails with `No artifacts named "github-pages" were
+      # found`. That race is what broke the deploys on 2026-12-16 — the upload
+      # step was green and the artifact really existed (the log even printed its
+      # id) while deploy-pages, starting 0.5s later, saw "Found 0 artifact(s)".
+      # Bumping the action versions did NOT fix it; it only changed the odds.
+      # Don't remove this: without it a deploy fails at random.
+      - name: Wait for the artifact to be listable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for i in $(seq 1 30); do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+                  --jq '[.artifacts[] | select(.name=="github-pages")] | length' 2>/dev/null || echo 0)
+            if [ "${n:-0}" -ge 1 ]; then
+              echo "github-pages artifact listable after ~$((i*2))s"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::the github-pages artifact never appeared in this run's artifact list"
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@v5

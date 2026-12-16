@@ -5,6 +5,56 @@ landed in the repo, taken from git history.
 
 ---
 
+## 2026-12-16 — CI logs are treated as public, and the Pages race is waited out
+
+Two things surfaced while making the project deploy from CI rather than from
+this laptop, both found by running the workflows rather than reading them.
+
+**Wrangler output is redacted in CI.** The repo is public, so its Actions logs
+are public, and `npx wrangler deploy` prints the worker's `workers.dev` url on
+every deploy. That would have published, permanently and retroactively, the one
+thing the decision below deliberately keeps out of the repo. Every wrangler call
+in `connector.yml` now pipes through a `redact` function, and the url the probe
+needs is written to a file in `$RUNNER_TEMP` that is never echoed.
+
+**Considered and rejected:** putting the url in a GitHub Actions secret so
+GitHub would mask it automatically. Cleaner in principle, but it makes the
+workflow depend on a secret that has to be recreated on every fork or restore,
+to hide something that is not a credential. Reading it out of the deploy's own
+output keeps the workflow self-contained.
+
+**The Pages deploy's intermittent failure is a race, not a version problem.**
+`upload-pages-artifact` finalizes the artifact in blob storage before the
+Actions artifact index catches up; `deploy-pages` asks the index once, 0.5s
+later, and on a miss fails with `No artifacts named "github-pages" were found`.
+Bumping both actions from v3 to v5 was tried first and did **not** fix it — the
+green run that followed was luck, and the next dispatch failed identically on
+the same commit. `deploy.yml` now polls the artifacts API until the artifact is
+listable (up to 60s) before deploying, which required adding `actions: read`.
+
+The wider lesson, written down because it was nearly missed: **a single green
+run is not evidence for an intermittent failure.** Re-run before concluding.
+
+## 2026-12-16 — Applying D1 migrations on every push is left as it is
+
+**Decision.** `connector.yml` runs `wrangler d1 migrations apply --remote` on
+every deploy, unguarded, and that stays.
+
+**Why it is safe.** Wrangler records applied migrations in a `d1_migrations`
+table inside the database, so the command is a no-op once a migration has run —
+confirmed against the live database, which reports `No migrations to apply!`
+with `0001` already recorded. The step also runs *after* typecheck and the
+privacy tests, so a migration cannot reach live data from a build that fails
+them.
+
+**What is not safe, and is documented instead of fixed:** editing an existing
+migration file in place. It stays marked applied, so the edit reaches fresh
+local databases and never production — a silent divergence. New migrations get
+a new number. And a future destructive migration would auto-apply to live data
+with no human gate; that wants a hand-run with a backup, not a push. Both are
+in `CLAUDE.md` under Gotchas. Adding machinery for a hazard that does not exist
+yet would be guessing at the shape of it.
+
 ## 2026-12-16 — The connector's address stays out of this repo
 
 **Decision.** `CLAUDE.md` documents the worker name, the auth scheme and the
