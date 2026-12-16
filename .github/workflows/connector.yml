@@ -31,7 +31,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: connector/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            connector/package-lock.json
+
+      # BOTH installs are required, and the root one is not redundant. The
+      # connector's typecheck and tests deliberately reach into the app's
+      # src/ — verifying the real `shareProjection.ts` is the whole point —
+      # and that file's types come from src/db.ts, which imports dexie, an
+      # app dependency. With only connector/ installed, tsc fails with
+      # "Cannot find module 'dexie'" before a single test runs.
+      - run: npm ci
       - run: npm ci
         working-directory: connector
 
